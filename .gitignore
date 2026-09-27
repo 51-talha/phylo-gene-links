@@ -1,0 +1,17 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# PyCharm
+.idea/
+
+# NCBI taxonomy database
+taxdump.tar.gz
+merged.tab
+syn.tab
+taxa.tab
+
+# Local diagnostic scripts
+diagnose_blast.py
+test_root_prior.py

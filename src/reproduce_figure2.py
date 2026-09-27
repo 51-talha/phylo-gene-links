@@ -1,0 +1,101 @@
+"""
+reproduce_figure2.py
+=====================
+Reproduces the paper's own worked example (Figure 2): two real yeast
+protein pairs with presence/absence data given explicitly in the
+published figure, across the same 15 eukaryote species used in the
+paper.
+
+Data source & transparency note
+--------------------------------
+The presence/absence values below are transcribed directly from
+Barker & Pagel (2005), Figure 2 (PLoS Comp Biol 1(1): e3) -- this is
+published, citable data, not fabricated.
+
+The TREE TOPOLOGY is NOT re-derived from the figure's pixel layout
+(not reliably extractable); instead we use a standard, independently
+published fungal/animal phylogeny for these same 15 taxa, consistent
+with Rokas et al. (2003) -- which the paper itself cites (ref. 22) and
+states its own ML topology agrees with. Branch lengths are set to a
+uniform 1.0 (a simplification, clearly flagged as a limitation) since
+exact branch lengths are not recoverable from the published figure.
+Because Pagel's LR statistic is sensitive to branch lengths (they
+determine how much independent "opportunity" for change occurred),
+we do not expect exact numerical agreement with the paper's reported
+p-values -- only the same QUALITATIVE pattern:
+    - CIN4/ORC3: across-species significant, phylogenetic NOT significant
+      (paper's "probable false positive")
+    - L9A/L42B: across-species NOT significant, phylogenetic significant
+      (paper's "probable false negative")
+"""
+
+import sys
+sys.path.insert(0, "/home/claude/phylo-gene-links/src")
+from discrete_model import parse_newick, likelihood_ratio_test
+from across_species import across_species_test
+
+SPECIES_TREE_NEWICK = (
+    "((C_elegans:1,D_melanogaster:1):1,"
+    "(C_neoformans:1,"
+    "(S_pombe:1,"
+    "((A_nidulans:1,(F_graminearum:1,(M_grisea:1,N_crassa:1):1):1):1,"
+    "(C_albicans:1,(S_kluyveri:1,(S_castellii:1,(S_bayanus:1,"
+    "(S_mikatae:1,(S_paradoxus:1,S_cerevisiae:1):1):1):1):1):1):1):1):1):1);"
+)
+
+# state encoding: 0=(0,0) 1=(0,1) 2=(1,0) 3=(1,1)  [gene1, gene2]
+def encode(g1, g2):
+    return g1 * 2 + g2  # (0,0)->0 (0,1)->1 (1,0)->2 (1,1)->3
+
+# Transcribed exactly from Figure 2 of the paper.
+# columns: (CIN4, ORC3), (L9A, L42B)
+FIG2_DATA = {
+    "C_elegans":      {"CIN4_ORC3": (0, 0), "L9A_L42B": (0, 1)},
+    "D_melanogaster": {"CIN4_ORC3": (0, 0), "L9A_L42B": (0, 1)},
+    "C_neoformans":   {"CIN4_ORC3": (0, 0), "L9A_L42B": (0, 1)},
+    "A_nidulans":     {"CIN4_ORC3": (0, 0), "L9A_L42B": (0, 1)},
+    "M_grisea":       {"CIN4_ORC3": (0, 0), "L9A_L42B": (1, 1)},
+    "N_crassa":       {"CIN4_ORC3": (0, 0), "L9A_L42B": (0, 1)},
+    "F_graminearum":  {"CIN4_ORC3": (0, 0), "L9A_L42B": (0, 1)},
+    "S_pombe":        {"CIN4_ORC3": (0, 1), "L9A_L42B": (1, 1)},
+    "C_albicans":     {"CIN4_ORC3": (1, 1), "L9A_L42B": (0, 0)},
+    "S_kluyveri":     {"CIN4_ORC3": (1, 1), "L9A_L42B": (0, 0)},
+    "S_castellii":    {"CIN4_ORC3": (1, 1), "L9A_L42B": (0, 0)},
+    "S_bayanus":      {"CIN4_ORC3": (1, 1), "L9A_L42B": (0, 0)},
+    "S_mikatae":      {"CIN4_ORC3": (1, 1), "L9A_L42B": (0, 0)},
+    "S_paradoxus":    {"CIN4_ORC3": (1, 1), "L9A_L42B": (1, 1)},
+    "S_cerevisiae":   {"CIN4_ORC3": (1, 1), "L9A_L42B": (1, 1)},
+}
+
+PAPER_REPORTED = {
+    "CIN4_ORC3": {"across_species_p": 0.0014, "phylogenetic_p": 0.13,
+                  "verdict": "probable FALSE POSITIVE (across-species)"},
+    "L9A_L42B":  {"across_species_p": 0.23, "phylogenetic_p": 0.035,
+                  "verdict": "probable FALSE NEGATIVE (across-species)"},
+}
+
+
+def run():
+    tree = parse_newick(SPECIES_TREE_NEWICK)
+
+    for pair in ["CIN4_ORC3", "L9A_L42B"]:
+        tip_states = {sp: encode(*d[pair]) for sp, d in FIG2_DATA.items()}
+
+        as_res = across_species_test(tip_states)
+        phylo_res = likelihood_ratio_test(tree, tip_states, n_restarts=10)
+
+        print("=" * 70)
+        print(f"Gene pair: {pair.replace('_', ' / ')}")
+        print("=" * 70)
+        print(f"Our across-species Fisher exact p-value : {as_res['p_value']:.4f}")
+        print(f"Paper's reported across-species p-value : {PAPER_REPORTED[pair]['across_species_p']}")
+        print()
+        print(f"Our phylogenetic LR test:  LR = {phylo_res['LR']:.3f}, "
+              f"df = {phylo_res['df']}, p = {phylo_res['p_value']:.4f}")
+        print(f"Paper's reported phylogenetic p-value    : {PAPER_REPORTED[pair]['phylogenetic_p']}")
+        print(f"Paper's verdict: {PAPER_REPORTED[pair]['verdict']}")
+        print()
+
+
+if __name__ == "__main__":
+    run()

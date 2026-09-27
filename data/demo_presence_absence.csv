@@ -1,0 +1,16 @@
+species,CIN4,ORC3,L9A,L42B
+C_elegans,0,0,0,1
+D_melanogaster,0,0,0,1
+C_neoformans,0,0,0,1
+A_nidulans,0,0,0,1
+M_grisea,0,0,1,1
+N_crassa,0,0,0,1
+F_graminearum,0,0,0,1
+S_pombe,0,1,1,1
+C_albicans,1,1,0,0
+S_kluyveri,1,1,0,0
+S_castellii,1,1,0,0
+S_bayanus,1,1,0,0
+S_mikatae,1,1,0,0
+S_paradoxus,1,1,1,1
+S_cerevisiae,1,1,1,1
