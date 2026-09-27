@@ -174,7 +174,56 @@ marker gene (e.g., 18S rRNA or EF-1α, as the paper did) across species
 and infer an ML tree (e.g., with IQ-TREE), then feed that Newick file
 into `run\_analysis.py` instead.
 
-## 7\. Key statistical/algorithmic details (for methodology questions)
+
+
+\## How to Run
+
+
+1\. Create and activate a Python environment
+
+
+
+&#x20;   python -m venv venv
+
+&#x20;   venv\\Scripts\\activate
+
+
+
+2\. Install Python dependencies
+
+
+
+&#x20;   pip install -r requirements.txt
+
+
+
+3\. Run the validation
+
+
+
+&#x20;   python src\\validate\_figure1.py
+
+
+
+4\. Run the ribosomal gene analysis
+
+
+
+&#x20;   python src\\run\_analysis.py --tree data\\species\_tree\_ncbi\_taxonomy.nwk --matrix data\\presence\_absence\_ribosomal\_large\_subunit.csv --out results\\pairwise\_results.csv
+
+
+
+The results are written to:
+
+
+
+&#x20;   results/pairwise\_results.csv
+
+
+
+
+
+\## 7. Key statistical/algorithmic details (for methodology questions)
 
 * **State space**: two binary traits combine into 4 joint states (00,
 01, 10, 11). "Dual transitions" (00↔11, 01↔10 in a single instant)
