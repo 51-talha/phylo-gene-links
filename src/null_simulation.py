@@ -23,11 +23,13 @@ build an empirical null distribution against which any observed LR
 can be compared for an empirical p-value.
 """
 
+import sys
+from pathlib import Path
+
 import numpy as np
 from scipy.linalg import expm
 
-import sys
-sys.path.insert(0, "/home/claude/phylo-gene-links/src")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discrete_model import postorder, likelihood_ratio_test
 
 

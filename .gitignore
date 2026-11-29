@@ -15,3 +15,5 @@ taxa.tab
 # Local diagnostic scripts
 diagnose_blast.py
 test_root_prior.py
+data/proteomes/
+data/tmp_hit.faa

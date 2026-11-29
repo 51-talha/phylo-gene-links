@@ -1,138 +1,206 @@
 """
 validate_figure1.py
 ====================
-Sanity-check / validation harness. Before trusting this implementation on
-real biological data, we reproduce the paper's own Figure 1 thought
-experiment computationally:
 
-  - Bottom (red) pair: BOTH genes lost together ONCE in a common ancestor,
-    then inherited by all its descendants. This is "shared inheritance",
-    NOT repeated evidence of a functional link.
+Validation experiment for the phylogenetic gene association model.
 
-  - Top (blue) pair: genes retained until near the tips, then lost
-    independently (but simultaneously) in each of several separate
-    lineages. This IS repeated, independent evidence of a functional
-    link.
+We will simulate gene pairs under two evolutionary scenarios:
 
-Both scenarios can produce an IDENTICAL tip pattern (same 1s and 0s at
-the leaves) -- so the naive across-species Fisher's-exact test gives
-the SAME p-value for both. The phylogenetic method must NOT: it should
-report much stronger evidence of correlated evolution for the
-"top/blue, repeated independent loss" scenario than for the
-"bottom/red, single ancestral loss" scenario.
+1. Independent evolution:
+   The evolutionary rate of each gene does not depend
+   on the state of the other gene.
 
-This script builds a small 8-tip symmetric tree (matching Figure 1's
-schematic), constructs tip data for both scenarios so they share the
-SAME presence/absence pattern at the tips, and confirms:
-    1. across_species_test gives identical results for both scenarios
-    2. the phylogenetic LR test gives a much higher LR / lower p-value
-       for the "repeated independent loss" scenario than for the
-       "single shared-ancestry loss" scenario.
+2. Dependent evolution:
+   The evolutionary rate of each gene can depend
+   on the state of the other gene.
+
+We will then use the likelihood-ratio test to investigate
+whether the model can distinguish these scenarios.
+
+The model observes the phylogenetic tree and tip states.
+It does not directly observe historical evolutionary events.
 """
 
-import sys
 import numpy as np
+from scipy.linalg import expm
 
-sys.path.insert(0, "/home/claude/phylo-gene-links/src")
-from discrete_model import parse_newick, likelihood_ratio_test, postorder
-from across_species import across_species_test
-
+from discrete_model import (
+    build_q_matrix,
+    postorder,
+    likelihood_ratio_test,
+    parse_newick,
+    log_likelihood
+)
 
 def make_figure1_tree():
     """
-    8-tip tree matching Figure 1's shape: a balanced tree where the
-    right-hand 4 species form one clade (share a common ancestor not
-    shared with the left 4).
-
-        ((((A,B),(C,D)),  <- one clade of 4 (share recent common ancestor)
-          ((E,F),(G,H)))  <- other clade of 4
-    All branch lengths set to 1.0 for simplicity (Pagel's method uses
-    branch lengths in time-units; absolute scale doesn't matter for
-    this qualitative check).
+    Create a simple balanced tree with eight species.
     """
+
     newick = "((((A:1,B:1):1,(C:1,D:1):1):1,((E:1,F:1):1,(G:1,H:1):1):1):1);"
+
     return parse_newick(newick)
 
-
-def scenario_shared_ancestry():
+def simulate_gene_pair(tree_root, params, dependent, root_state, rng):
     """
-    Bottom/red pair: both genes present (state 3, "11") in ancestor of
-    the whole tree, then BOTH lost together in the single common
-    ancestor of the right-hand clade (E,F,G,H) -- one event, inherited
-    by 4 tips. Left clade (A,B,C,D) retains both genes.
-    Tip pattern: A,B,C,D = 11 (state 3); E,F,G,H = 00 (state 0).
+    Simulate a pair of genes evolving down a phylogenetic tree.
+
+    Each node receives a state (00, 01, 10, or 11).
+    Child states are randomly selected using transition
+    probabilities calculated from the Q matrix.
     """
-    return {
-        "A": 3, "B": 3, "C": 3, "D": 3,
-        "E": 0, "F": 0, "G": 0, "H": 0,
-    }
+
+    Q = build_q_matrix(params, dependent)
+
+    states = {id(tree_root): root_state}
+
+    def recurse(node):
+        parent_state = states[id(node)]
+
+        for child in node.children:
+            branch_length = max(child.branch_length, 1e-8)
+
+            P = expm(Q * branch_length)
+
+            child_state = rng.choice(
+                [0, 1, 2, 3],
+                p=P[parent_state]
+            )
+
+            states[id(child)] = child_state
+
+            recurse(child)
+
+    recurse(tree_root)
+
+    tip_states = {}
+
+    for node in postorder(tree_root):
+        if node.is_leaf:
+            tip_states[node.name] = states[id(node)]
+
+    return tip_states
+
+def make_balanced_tree(depth):
+    """
+    Balanced binary tree with 2**depth tips, every branch length 1.
+    depth=3 gives 8 tips, depth=5 gives 32 tips.
+    """
+    counter = [0]
+
+    def build(d):
+        if d == 0:
+            counter[0] += 1
+            return f"t{counter[0]}:1"
+        return f"({build(d - 1)},{build(d - 1)}):1"
+
+    return parse_newick(build(depth) + ";")
 
 
-def scenario_repeated_independent_loss():
-    """
-    Top/blue pair: same tip pattern (A-D = 11, E-H = 00), but achieved
-    via FOUR separate, independent simultaneous losses of both genes,
-    one in each of E, F, G, H's terminal branches (as in the paper's
-    Figure 1). Because our model only observes tip states (not the
-    true history), we cannot force the *history*; instead we build
-    a genuinely different scenario with the same tip pattern but where
-    the loss happened independently and later, by using a tree where
-    the E/F/G/H sub-clades are NOT monophyletic in state -- i.e. we
-    scatter the identical loss pattern across originally-independent
-    lineages that are not sisters.
-
-    Concretely: keep the same topology, but have each of E,F,G,H lose
-    both genes independently on its own terminal branch rather than
-    inheriting the loss from their shared ancestor. Since the pruning
-    algorithm integrates over ALL ancestral histories weighted by the
-    fitted rate parameters, what actually differentiates the two
-    scenarios in a way the model can detect is topology: we place the
-    four "00" tips so they are spread across DIFFERENT clades (not one
-    monophyletic group), which cannot be explained by a single ancestral
-    event and forces the model to invoke repeated independent loss.
-    """
-    return {
-        "A": 3, "B": 0,
-        "C": 3, "D": 0,
-        "E": 3, "F": 0,
-        "G": 3, "H": 0,
-    }
+ROOT_PRIOR = np.array([0.0, 0.0, 0.0, 1.0])  # root fixed at state 3 (11), same as the simulation
 
 
 def run():
-    tree = make_figure1_tree()
+    """
+    Run a basic simulation under independent and dependent evolution.
+    """
 
-    print("=" * 70)
-    print("VALIDATION: reproducing paper's Figure 1 logic")
-    print("=" * 70)
+    rng = np.random.default_rng(42)
 
-    for label, tip_states in [
-        ("Scenario 1: single shared-ancestry loss (spurious correlation)",
-         scenario_shared_ancestry()),
-        ("Scenario 2: repeated independent loss (real correlated evolution)",
-         scenario_repeated_independent_loss()),
-    ]:
-        print(f"\n--- {label} ---")
-        print("Tip states:", tip_states)
+    print("=" * 60)
+    print("PHYLOGENETIC MODEL VALIDATION")
+    print("=" * 60)
 
-        as_result = across_species_test(tip_states)
-        print(f"Across-species Fisher exact test: p = {as_result['p_value']:.4f}  "
-              f"(table={as_result['table'].tolist()})")
+    tree = make_balanced_tree(5)
 
-        phylo_result = likelihood_ratio_test(tree, tip_states, n_restarts=8)
-        print(f"Phylogenetic LR test: LR = {phylo_result['LR']:.3f}, "
-              f"df = {phylo_result['df']}, p = {phylo_result['p_value']:.4f}")
-        print(f"  logL independent = {phylo_result['independent']['logL']:.3f}, "
-              f"logL dependent = {phylo_result['dependent']['logL']:.3f}")
+    scenarios = [
+        {
+            "name": "Independent evolution",
+            "dependent": False,
+            "params": [0.2, 0.3, 0.25, 0.15],
+        },
+        {
+            "name": "Dependent evolution",
+            "dependent": True,
+             "params": [0.1, 0.1, 2.0, 3.0, 2.0, 3.0, 0.1, 0.1],
+        },
+    ]
 
-    print("\n" + "=" * 70)
-    print("Interpretation:")
-    print("If the implementation is correct, the phylogenetic method should")
-    print("show a MUCH higher LR / lower p-value for Scenario 2 (repeated,")
-    print("independent, non-monophyletic loss pattern) than for a pattern")
-    print("fully explainable by shared ancestry -- even though a naive")
-    print("across-species test cannot tell these apart as cleanly.")
-    print("=" * 70)
+    n_simulations = 30
+    rate_bounds = [20.0]
+
+    for scenario in scenarios:
+
+        # Generate the datasets once, so every rate bound sees the same data
+        simulated_datasets = []
+        for i in range(n_simulations):
+            tip_states = simulate_gene_pair(
+                tree,
+                scenario["params"],
+                scenario["dependent"],
+                root_state=3,
+                rng=rng,
+            )
+            simulated_datasets.append(tip_states)
+
+        for rate_bound in rate_bounds:
+
+            significant_results = 0
+            lr_values = []
+            negative_lr_count = 0
+            independent_failures = 0
+            dependent_failures = 0
+            boundary_hits = 0
+            upper_boundary_hits = 0
+            lower_boundary_hits = 0
+
+            for i, tip_states in enumerate(simulated_datasets):
+
+                result = likelihood_ratio_test(
+                    tree,
+                    tip_states,
+                    root_prior=ROOT_PRIOR,
+                    n_restarts=10,
+                    seed=42 + i,
+                    rate_bound=rate_bound,
+                )
+
+                lr_values.append(result["LR"])
+
+                if result["negative_LR"]:
+                    negative_lr_count += 1
+
+                if not result["independent_success"]:
+                    independent_failures += 1
+
+                if not result["dependent_success"]:
+                    dependent_failures += 1
+
+                if (result["independent_hit_boundary"]
+                        or result["dependent_hit_boundary"]):
+                    boundary_hits += 1
+
+                if (result["independent_hit_upper"]
+                        or result["dependent_hit_upper"]):
+                    upper_boundary_hits += 1
+
+                if (result["independent_hit_lower"]
+                        or result["dependent_hit_lower"]):
+                    lower_boundary_hits += 1
+
+                if result["p_value"] < 0.05:
+                    significant_results += 1
+
+            print(f"\nUpper bound: {rate_bound}")
+            print(f"Scenario: {scenario['name']}")
+            print(f"Mean LR: {np.mean(lr_values):.3f}")
+            print(f"Significant results: {significant_results}/{n_simulations}")
+            print(f"Negative raw LR (optimizer failure): {negative_lr_count}")
+            print(f"Independent optimizer failures: {independent_failures}")
+            print(f"Dependent optimizer failures: {dependent_failures}")
+            print(f"Simulations with boundary hits: {boundary_hits}")
+            print(f"Upper boundary hits: {upper_boundary_hits}")
+            print(f"Lower boundary hits: {lower_boundary_hits}")
 
 
 if __name__ == "__main__":

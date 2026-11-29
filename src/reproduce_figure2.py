@@ -30,7 +30,9 @@ p-values -- only the same QUALITATIVE pattern:
 """
 
 import sys
-sys.path.insert(0, "/home/claude/phylo-gene-links/src")
+from pathlib import Path
+import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discrete_model import parse_newick, likelihood_ratio_test
 from across_species import across_species_test
 
@@ -75,6 +77,12 @@ PAPER_REPORTED = {
 }
 
 
+ROOT_POLICIES = {
+    "uniform root": np.full(4, 0.25),
+    "root fixed at 11": np.array([0.0, 0.0, 0.0, 1.0]),
+}
+
+
 def run():
     tree = parse_newick(SPECIES_TREE_NEWICK)
 
@@ -82,7 +90,6 @@ def run():
         tip_states = {sp: encode(*d[pair]) for sp, d in FIG2_DATA.items()}
 
         as_res = across_species_test(tip_states)
-        phylo_res = likelihood_ratio_test(tree, tip_states, n_restarts=10)
 
         print("=" * 70)
         print(f"Gene pair: {pair.replace('_', ' / ')}")
@@ -90,8 +97,17 @@ def run():
         print(f"Our across-species Fisher exact p-value : {as_res['p_value']:.4f}")
         print(f"Paper's reported across-species p-value : {PAPER_REPORTED[pair]['across_species_p']}")
         print()
-        print(f"Our phylogenetic LR test:  LR = {phylo_res['LR']:.3f}, "
-              f"df = {phylo_res['df']}, p = {phylo_res['p_value']:.4f}")
+
+        for policy_name, root_prior in ROOT_POLICIES.items():
+            res = likelihood_ratio_test(tree, tip_states,
+                                        root_prior=root_prior,
+                                        n_restarts=10)
+            print(f"Phylogenetic LR test ({policy_name}):")
+            print(f"    LR = {res['LR']:.3f}, df = {res['df']}, "
+                  f"p = {res['p_value']:.4f}")
+            print(f"    hit boundary: independent={res['independent_hit_boundary']}, "
+                  f"dependent={res['dependent_hit_boundary']}")
+        print()
         print(f"Paper's reported phylogenetic p-value    : {PAPER_REPORTED[pair]['phylogenetic_p']}")
         print(f"Paper's verdict: {PAPER_REPORTED[pair]['verdict']}")
         print()
