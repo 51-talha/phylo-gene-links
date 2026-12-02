@@ -36,13 +36,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discrete_model import parse_newick, likelihood_ratio_test
 from across_species import across_species_test
 
+# Topology and branch lengths read from Figure 2 of Barker & Pagel (2005).
+# Branch lengths are estimated by eye against the scale bar (0.1 changes per
+# nucleotide = 1.0 unit here), so they are approximate.
 SPECIES_TREE_NEWICK = (
-    "((C_elegans:1,D_melanogaster:1):1,"
-    "(C_neoformans:1,"
-    "(S_pombe:1,"
-    "((A_nidulans:1,(F_graminearum:1,(M_grisea:1,N_crassa:1):1):1):1,"
-    "(C_albicans:1,(S_kluyveri:1,(S_castellii:1,(S_bayanus:1,"
-    "(S_mikatae:1,(S_paradoxus:1,S_cerevisiae:1):1):1):1):1):1):1):1):1):1);"
+    "((C_elegans:2.76,D_melanogaster:2.45):0.97,"
+    "(C_neoformans:1.82,"
+    "((A_nidulans:0.91,(M_grisea:1.24,(N_crassa:0.64,F_graminearum:0.82):0.15):0.42):0.24,"
+    "(S_pombe:1.52,"
+    "(C_albicans:1.15,(S_kluyveri:0.61,(S_castellii:0.73,(S_bayanus:0.55,"
+    "(S_mikatae:0.33,(S_paradoxus:0.15,S_cerevisiae:0.15):0.18):0.21):0.18):0.15):0.18):3.00):1.15):0.12):1.39);"
 )
 
 # state encoding: 0=(0,0) 1=(0,1) 2=(1,0) 3=(1,1)  [gene1, gene2]
@@ -112,6 +115,38 @@ def run():
         print(f"Paper's verdict: {PAPER_REPORTED[pair]['verdict']}")
         print()
 
+def sensitivity(n_reps=20, spread=0.2, seed=1):
+    """
+    Re-run both gene pairs on trees whose branch lengths are randomly
+    perturbed by about +/-20%, to see how much the phylogenetic p-value
+    depends on our by-eye branch-length estimates. Uniform root prior.
+    """
+    from discrete_model import postorder
+    rng = np.random.default_rng(seed)
+
+    print("=" * 70)
+    print(f"SENSITIVITY TO BRANCH LENGTHS ({n_reps} perturbed trees, uniform root)")
+    print("=" * 70)
+
+    pvals = {"CIN4_ORC3": [], "L9A_L42B": []}
+    for rep in range(n_reps):
+        tree = parse_newick(SPECIES_TREE_NEWICK)
+        for node in postorder(tree):
+            if node is not tree:
+                node.branch_length *= float(np.exp(rng.uniform(-spread, spread)))
+        for pair in pvals:
+            tip_states = {sp: encode(*d[pair]) for sp, d in FIG2_DATA.items()}
+            res = likelihood_ratio_test(tree, tip_states,
+                                        root_prior=ROOT_POLICIES["uniform root"],
+                                        n_restarts=6, seed=rep)
+            pvals[pair].append(res["p_value"])
+
+    for pair, vals in pvals.items():
+        vals = np.array(vals)
+        print(f"{pair}: p min={vals.min():.3f}, median={np.median(vals):.3f}, "
+              f"max={vals.max():.3f}, fraction p<0.05 = {np.mean(vals < 0.05):.2f}")
+
 
 if __name__ == "__main__":
     run()
+    sensitivity()

@@ -1,0 +1,55 @@
+reproduce_figure2.py output
+Date: 2 December 2026
+Tree: topology and approximate branch lengths read by eye from Figure 2
+      of Barker & Pagel (2005); scale bar 0.1 changes/nucleotide = 1.0 unit.
+Model: Pagel Discrete, independent vs dependent, LR test with chi-square (df = 4).
+       All p-values below are asymptotic chi-square, not simulated.
+Optimizer: L-BFGS-B, 10 restarts, dependent fit also started from the
+           independent solution.
+
+======================================================================
+Gene pair: CIN4 / ORC3
+======================================================================
+Our across-species Fisher exact p-value : 0.0014
+Paper's reported across-species p-value : 0.0014
+
+Phylogenetic LR test (uniform root):
+    LR = 4.739, df = 4, p = 0.3151
+    hit boundary: independent=True, dependent=True
+Phylogenetic LR test (root fixed at 11):
+    LR = 9.333, df = 4, p = 0.0533
+    hit boundary: independent=False, dependent=True
+
+Paper's reported phylogenetic p-value    : 0.13
+Paper's verdict: probable FALSE POSITIVE (across-species)
+
+======================================================================
+Gene pair: L9A / L42B
+======================================================================
+Our across-species Fisher exact p-value : 0.2308
+Paper's reported across-species p-value : 0.23
+
+Phylogenetic LR test (uniform root):
+    LR = 7.141, df = 4, p = 0.1286
+    hit boundary: independent=False, dependent=True
+Phylogenetic LR test (root fixed at 11):
+    LR = 6.616, df = 4, p = 0.1576
+    hit boundary: independent=False, dependent=True
+
+Paper's reported phylogenetic p-value    : 0.035
+Paper's verdict: probable FALSE NEGATIVE (across-species)
+
+======================================================================
+SENSITIVITY TO BRANCH LENGTHS (20 perturbed trees, uniform root)
+Each branch length multiplied by exp(U(-0.2, 0.2)), i.e. about +/-20%
+======================================================================
+CIN4_ORC3: p min=0.295, median=0.315, max=0.346, fraction p<0.05 = 0.00
+L9A_L42B: p min=0.111, median=0.128, max=0.136, fraction p<0.05 = 0.00
+
+
+======================================================================
+SENSITIVITY TO BRANCH LENGTHS, STRESS TEST (20 perturbed trees, uniform root)
+Each branch length multiplied by exp(U(-0.7, 0.7)), i.e. a factor of about 0.5 to 2.0
+======================================================================
+CIN4_ORC3: p min=0.242, median=0.307, max=0.417, fraction p<0.05 = 0.00
+L9A_L42B: p min=0.073, median=0.128, max=0.159, fraction p<0.05 = 0.00
