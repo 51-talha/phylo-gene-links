@@ -138,29 +138,81 @@ def step_proteomes():
                   f"or substitute a close relative.")
 
 
-def step_orthologs(gene_set_name, reference_species="Saccharomyces_cerevisiae",
-                    min_reciprocal_identity=70.0):
+MIN_PROTEOME_SEQUENCES = 2000   # smaller files are treated as incomplete (missing data)
+GROUP_MIN_IDENTITY = 95.0       # yeast proteins this similar to the query form one group
+
+
+def count_sequences(fasta_path):
+    """Number of sequences (lines starting with '>') in a FASTA file."""
+    n = 0
+    with open(fasta_path) as f:
+        for line in f:
+            if line.startswith(">"):
+                n += 1
+    return n
+
+
+def run_blastp(query_path, subject_path, max_hits=10):
     """
-    For each gene in the chosen gene set, determine presence/absence in
-    every other species via reciprocal best BLAST hit (RBH) against the
-    downloaded RefSeq proteomes:
+    Run blastp as an argument list (never shell=True). Returns a list of
+    (sseqid, pident, evalue, bitscore), best bit score first, or [] if no hit.
+    """
+    result = subprocess.run(
+        ["blastp", "-query", str(query_path), "-subject", str(subject_path),
+         "-outfmt", "6 sseqid pident evalue bitscore",
+         "-max_target_seqs", str(max_hits), "-evalue", "1e-5"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        print(f"  [BLAST ERROR] {Path(subject_path).parent.name}: {result.stderr.strip()}")
+        return []
+    hits = []
+    for line in result.stdout.strip().split("\n"):
+        if not line:
+            continue
+        sseqid, pident, evalue, bitscore = line.split("\t")
+        hits.append((sseqid, float(pident), float(evalue), float(bitscore)))
+    hits.sort(key=lambda h: -h[3])
+    return hits
 
-      1. BLASTP reference-species gene -> each target species proteome
-         (best hit = candidate ortholog)
-      2. BLASTP that candidate -> reference-species proteome
-      3. Call it a true ortholog (PRESENT) only if step 2's best hit maps
-         back with high percent identity (>= min_reciprocal_identity).
-         NOTE: we deliberately check percent identity here rather than
-         matching accession IDs as text, because the query sequences
-         (fetched individually from UniProt/Swiss-Prot, e.g.
-         "sp|P05738.2|RL9A_YEAST") and the bulk reference proteome
-         (RefSeq, e.g. "NP_012345.1") use two different accession
-         systems for the SAME protein -- a literal ID-text match would
-         (incorrectly) almost never succeed even for a true ortholog.
-      4. If no significant hit in step 1, call it ABSENT.
 
-    Writes a presence/absence matrix (species x genes) to
-    data/presence_absence_<gene_set_name>.csv
+def extract_sequence(fasta_path, seq_id):
+    """Return the FASTA record whose ID (first word of the header) is exactly seq_id."""
+    capture = False
+    lines = []
+    with open(fasta_path) as f:
+        for line in f:
+            if line.startswith(">"):
+                if capture:
+                    break
+                capture = line[1:].split()[0] == seq_id
+            if capture:
+                lines.append(line)
+    return "".join(lines)
+
+
+def ortholog_group(query_fasta, reference_fasta):
+    """
+    The set of reference-species proteins that count as 'this gene':
+    every protein at least GROUP_MIN_IDENTITY % identical to the query.
+    Recent duplicates (e.g. RPL43A/RPL43B) end up in the same group.
+    """
+    hits = run_blastp(query_fasta, reference_fasta)
+    return {h[0] for h in hits if h[1] >= GROUP_MIN_IDENTITY}
+
+
+def step_orthologs(gene_set_name, reference_species="Saccharomyces_cerevisiae"):
+    """
+    Presence/absence by reciprocal best hit (RBH):
+
+      1. Forward: BLAST the reference gene against each target proteome;
+         the best hit (by bit score) is the candidate ortholog.
+      2. Reverse: BLAST that candidate against the reference proteome.
+         It counts as PRESENT only if its best reverse hit is inside the
+         gene's ortholog group (the query itself or its near-identical copies).
+      3. No forward hit at E < 1e-5 -> ABSENT.
+      4. A target proteome that is missing or has fewer than
+         MIN_PROTEOME_SEQUENCES sequences is incomplete -> missing data.
     """
     import csv
 
@@ -173,103 +225,69 @@ def step_orthologs(gene_set_name, reference_species="Saccharomyces_cerevisiae",
               f"Run --step proteomes first.")
         sys.exit(1)
 
-    def run_blastp(query_path, subject_path):
-        """Run blastp as an argument list (NEVER shell=True) so there is
-        no cross-platform quoting ambiguity. Returns list of
-        (sseqid, pident, evalue) tuples, best hit first, or [] on no hit."""
-        result = subprocess.run(
-            ["blastp", "-query", str(query_path), "-subject", str(subject_path),
-             "-outfmt", "6 sseqid pident evalue",
-             "-max_target_seqs", "1", "-evalue", "1e-5"],
-            capture_output=True, text=True,
-        )
-        if result.returncode != 0:
-            print(f"  [BLAST ERROR] {subject_path.name}: {result.stderr.strip()}")
-            return []
-        hits = []
-        for line in result.stdout.strip().split("\n"):
-            if not line:
-                continue
-            sseqid, pident, evalue = line.split("\t")
-            hits.append((sseqid, float(pident), float(evalue)))
-        return hits
+    # which target proteomes are usable?
+    usable = {}
+    for species in SPECIES_TAXIDS:
+        if species == reference_species:
+            continue
+        fasta = proteome_dir / species / "protein.faa"
+        if not fasta.exists():
+            print(f"{species}: no proteome file -> missing data")
+            usable[species] = None
+            continue
+        n = count_sequences(fasta)
+        if n < MIN_PROTEOME_SEQUENCES:
+            print(f"{species}: only {n} sequences, incomplete -> missing data")
+            usable[species] = None
+        else:
+            usable[species] = fasta
 
-    def extract_sequence(fasta_path, seq_id):
-        """Extract one sequence by ID from a (possibly large) FASTA file,
-        without shell=True / manual quoting. Uses seqkit as an argument
-        list; falls back to a pure-Python scan if seqkit isn't found."""
-        try:
-            result = subprocess.run(
-                ["seqkit", "grep", "-p", seq_id, str(fasta_path)],
-                capture_output=True, text=True,
-            )
-            if result.returncode == 0 and result.stdout.strip():
-                return result.stdout
-        except FileNotFoundError:
-            pass
-
-        # pure-Python fallback (slower, but has no shell/quoting pitfalls)
-        capture = False
-        lines = []
-        with open(fasta_path) as f:
-            for line in f:
-                if line.startswith(">"):
-                    capture = seq_id in line
-                if capture:
-                    lines.append(line)
-        return "".join(lines)
-
-    results = {sp: {} for sp in SPECIES_TAXIDS if sp != reference_species}
+    results = {sp: {} for sp in usable}
+    hit_seq_fasta = DATA_DIR / "tmp_hit.faa"
 
     for gene in genes:
         query_fasta = DATA_DIR / f"query_{gene}.faa"
         if not query_fasta.exists() or query_fasta.stat().st_size == 0:
-            print(f"ERROR: missing reference sequence for {gene}: {query_fasta}. "
-                  f"Fetch it manually (e.g. via NCBI Entrez) before rerunning.")
+            print(f"ERROR: missing reference sequence for {gene}: {query_fasta}.")
             sys.exit(1)
 
-        print(f"\n--- {gene} ---")
-        for species in results:
-            target_fasta = proteome_dir / species / "protein.faa"
-            if not target_fasta.exists():
+        group = ortholog_group(query_fasta, reference_fasta)
+        if not group:
+            print(f"ERROR: {gene} has no hit in the reference proteome.")
+            sys.exit(1)
+
+        print(f"\n--- {gene} --- ortholog group in {reference_species}: {sorted(group)}")
+
+        for species, target_fasta in usable.items():
+            if target_fasta is None:
                 results[species][gene] = None
-                print(f"  {species}: no proteome downloaded, skipping")
                 continue
 
-            # forward: reference gene -> target proteome
             fwd_hits = run_blastp(query_fasta, target_fasta)
             if not fwd_hits:
                 results[species][gene] = 0
                 print(f"  {species}: no forward hit -> absent")
                 continue
 
-            best_hit_id, fwd_pident, fwd_evalue = fwd_hits[0]
-
-            # extract that candidate sequence and blast it back to the
-            # FULL reference proteome
-            hit_seq_fasta = DATA_DIR / "tmp_hit.faa"
-            hit_seq_fasta.write_text(extract_sequence(target_fasta, best_hit_id))
-
+            best_id, fwd_pident, _, _ = fwd_hits[0]
+            hit_seq_fasta.write_text(extract_sequence(target_fasta, best_id))
             if hit_seq_fasta.stat().st_size == 0:
-                print(f"  {species}: WARNING could not extract candidate "
-                      f"sequence {best_hit_id} for reciprocal check -> "
-                      f"treating as absent (investigate seqkit/fallback)")
-                results[species][gene] = 0
+                print(f"  {species}: could not extract {best_id} -> missing data")
+                results[species][gene] = None
                 continue
 
             rev_hits = run_blastp(hit_seq_fasta, reference_fasta)
             if not rev_hits:
                 results[species][gene] = 0
-                print(f"  {species}: forward hit {best_hit_id} ({fwd_pident:.1f}% id) "
-                      f"but no reciprocal hit -> absent")
+                print(f"  {species}: forward hit {best_id}, no reverse hit -> absent")
                 continue
 
-            rev_sseqid, rev_pident, rev_evalue = rev_hits[0]
-            is_ortholog = rev_pident >= min_reciprocal_identity
+            rev_id, rev_pident, _, _ = rev_hits[0]
+            is_ortholog = rev_id in group
             results[species][gene] = 1 if is_ortholog else 0
-            print(f"  {species}: fwd hit {best_hit_id} ({fwd_pident:.1f}% id), "
-                  f"reciprocal best {rev_sseqid} ({rev_pident:.1f}% id) -> "
-                  f"{'PRESENT' if is_ortholog else 'absent (reciprocal identity too low)'}")
+            print(f"  {species}: fwd {best_id} ({fwd_pident:.1f}% id) -> "
+                  f"reverse {rev_id} ({rev_pident:.1f}% id) -> "
+                  f"{'PRESENT' if is_ortholog else 'absent (maps to a different yeast gene)'}")
 
     outfile = DATA_DIR / f"presence_absence_{gene_set_name}.csv"
     with open(outfile, "w", newline="") as f:
@@ -286,9 +304,9 @@ def step_orthologs(gene_set_name, reference_species="Saccharomyces_cerevisiae",
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--step", choices=["tree", "proteomes", "orthologs"],
-                         required=True)
+                        required=True)
     parser.add_argument("--gene-set", default="ribosomal_large_subunit",
-                         choices=list(GENE_SETS.keys()))
+                        choices=list(GENE_SETS.keys()))
     args = parser.parse_args()
 
     if args.step == "tree":
