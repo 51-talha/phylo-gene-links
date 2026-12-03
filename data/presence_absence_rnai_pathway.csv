@@ -1,0 +1,16 @@
+species,DCR1,AGO1,RDP1,CLR4
+Schizosaccharomyces_pombe,1,1,1,1
+Caenorhabditis_elegans,1,1,1,1
+Drosophila_melanogaster,1,1,0,1
+Cryptococcus_neoformans,1,1,1,1
+Aspergillus_nidulans,1,1,1,1
+Magnaporthe_grisea,1,1,1,1
+Neurospora_crassa,1,1,1,1
+Fusarium_graminearum,1,1,1,1
+Candida_albicans,0,1,0,0
+Saccharomyces_kluyveri,,,,
+Saccharomyces_castellii,0,1,0,0
+Saccharomyces_bayanus,0,0,0,0
+Saccharomyces_mikatae,0,0,0,0
+Saccharomyces_paradoxus,0,0,0,0
+Saccharomyces_cerevisiae,0,0,0,0

@@ -71,6 +71,7 @@ SPECIES_TAXIDS = {
 # example, and are a clean, well-annotated test case.
 GENE_SETS = {
     "ribosomal_large_subunit": ["RPL9A", "RPL42B", "RPL30", "RPL43A", "RPL43B"],
+    "rnai_pathway": ["DCR1", "AGO1", "RDP1", "CLR4"],
 }
 
 
@@ -307,6 +308,8 @@ if __name__ == "__main__":
                         required=True)
     parser.add_argument("--gene-set", default="ribosomal_large_subunit",
                         choices=list(GENE_SETS.keys()))
+    parser.add_argument("--reference-species", default="Saccharomyces_cerevisiae",
+                        choices=list(SPECIES_TAXIDS.keys()))
     args = parser.parse_args()
 
     if args.step == "tree":
@@ -314,4 +317,4 @@ if __name__ == "__main__":
     elif args.step == "proteomes":
         step_proteomes()
     elif args.step == "orthologs":
-        step_orthologs(args.gene_set)
+        step_orthologs(args.gene_set, reference_species=args.reference_species)
