@@ -1,0 +1,9 @@
+large_subunit.csv --out results\ribosomal_pairwise_results.csv
+15 species shared between tree and matrix.
+Skipping RPL9A: constant across species
+Skipping RPL42B: constant across species
+Skipping RPL30: constant across species
+Skipping RPL43B: identical profile to RPL43A
+Testing 1 genes: ['RPL43A']
+
+Wrote 0 pairwise results to results\ribosomal_pairwise_results.csv
