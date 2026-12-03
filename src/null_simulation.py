@@ -54,6 +54,34 @@ def simulate_joint_states(tree_root, params, dependent, root_prior, rng):
     return {n.name: states[id(n)] for n in postorder(tree_root) if n.is_leaf}
 
 
+def root_posterior(tree_root, tip_states, params, dependent, root_prior):
+    """
+    Probability of each root state given the observed tip data under the
+    fitted model (pruning algorithm, then normalise root_prior * root likelihood).
+    """
+    Q = build_q_matrix(params, dependent)
+    P_cache = {}
+    partial = {}
+    for node in postorder(tree_root):
+        if node.is_leaf:
+            L = np.zeros(4)
+            s = tip_states.get(node.name)
+            if s is None:
+                L[:] = 1.0
+            else:
+                L[s] = 1.0
+        else:
+            L = np.ones(4)
+            for child in node.children:
+                bl = max(child.branch_length, 1e-8)
+                if bl not in P_cache:
+                    P_cache[bl] = expm(Q * bl)
+                L = L * (P_cache[bl] @ partial[id(child)])
+        partial[id(node)] = L
+    post = root_prior * partial[id(tree_root)]
+    return post / post.sum()
+
+
 def bootstrap_p_value(tree, tip_states, observed, n_sim, n_restarts, seed):
     """Parametric-bootstrap p-value for one gene pair."""
     rng = np.random.default_rng(seed)
@@ -63,9 +91,13 @@ def bootstrap_p_value(tree, tip_states, observed, n_sim, n_restarts, seed):
     known = {sp for sp, s in tip_states.items() if s is not None}
     masked = leaves - known   # species with missing data in the real analysis
 
+    root_post = root_posterior(tree, tip_states, ind_params, False, ROOT_PRIOR)
+    print("    root posterior:", np.round(root_post, 3))
+
+
     null_lr = []
     for i in range(n_sim):
-        sim = simulate_joint_states(tree, ind_params, False, ROOT_PRIOR, rng)
+        sim = simulate_joint_states(tree, ind_params, False, root_post, rng)
         for sp in masked:
             sim[sp] = None
         res = likelihood_ratio_test(tree, sim, root_prior=ROOT_PRIOR,
@@ -102,6 +134,11 @@ def run(tree_path, matrix_path, out_path, n_sim, n_restarts):
 
         print(f"{gene_a} vs {gene_b}: observed LR={observed['LR']:.2f}, "
               f"chi-square p={observed['p_value']:.4f}; running {n_sim} bootstrap runs...")
+
+        print("    fitted independent rates:",
+              np.round(observed["independent"]["params"], 4),
+              "| hit lower bound:", observed["independent_hit_lower"])
+
         boot_p, null_lr = bootstrap_p_value(tree, tip_states, observed, n_sim,
                                             n_restarts, seed=1_000_000 * (k + 1))
         print(f"    bootstrap p={boot_p:.4f} "
