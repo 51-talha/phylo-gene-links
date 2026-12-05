@@ -58,3 +58,39 @@ L9A_L42B: p min=0.073, median=0.128, max=0.159, fraction p<0.05 = 0.00
 Earlier run, first tree (a published topology, all branch lengths 1.0), uniform root, before the tree was read from the figure:
 CIN4/ORC3 LR = 7.990, p = 0.0920 (root fixed at 11: LR = 11.035, p = 0.0262)
 L9A/L42B LR = 5.718, p = 0.2212 (root fixed at 11: LR = 4.936, p = 0.2939)
+
+Added 5 December 2026: p-values under the paper's null distribution
+Barker and Pagel (2005), Results, "Distribution of Likelihood Ratios": null LR ~ gamma(shape 1.9, scale 1.4),
+fitted to 6,393 random protein pairs. Parameterisation checked against the paper's own example
+(LR 9.73 -> "p < 0.007"; computed 0.0064 with scale 1.4; scale = 1/1.4 gives 0.00001, so it is wrong).
+p = scipy.stats.gamma.sf(LR, 1.9, scale=1.4). Chi-square p shown for comparison.
+
+Tree read from Figure 2:
+CIN4/ORC3, uniform root (the root rule does not apply):  LR 4.739, chi-square p 0.315, paper-null p 0.133 (paper 0.13)
+L9A/L42B, uniform root:                                  LR 7.141, chi-square p 0.129, paper-null p 0.032 (paper 0.035)
+L9A/L42B, paper's root rule (L42B present, L9A free):    LR 7.464, chi-square p 0.113, paper-null p 0.026
+L9A/L42B, root fixed at 11:                              LR 6.616, chi-square p 0.158, paper-null p 0.044
+First tree (all branch lengths 1.0), uniform root:
+CIN4/ORC3 LR 7.990 -> paper-null p 0.019;  L9A/L42B LR 5.718 -> paper-null p 0.076
+
+Branch-length sensitivity converted to the paper's null (monotone conversion of the saved chi-square p-values; min / median / max):
++/-20%:    CIN4/ORC3 0.120 / 0.133 / 0.155    L9A/L42B 0.026 / 0.032 / 0.035
+x0.5 to 2: CIN4/ORC3 0.087 / 0.127 / 0.210    L9A/L42B 0.013 / 0.032 / 0.045
+
+Added 5 December 2026: p-values under the paper's null distribution
+Barker and Pagel (2005), Results, "Distribution of Likelihood Ratios": null LR ~ gamma(shape 1.9, scale 1.4),
+fitted to 6,393 random protein pairs. Parameterisation checked against the paper's own example
+(LR 9.73 -> "p < 0.007"; computed 0.0064 with scale 1.4; scale = 1/1.4 gives 0.00001, so it is wrong).
+p = scipy.stats.gamma.sf(LR, 1.9, scale=1.4). Chi-square p shown for comparison.
+
+Tree read from Figure 2:
+CIN4/ORC3, uniform root (the root rule does not apply):  LR 4.739, chi-square p 0.315, paper-null p 0.133 (paper 0.13)
+L9A/L42B, uniform root:                                  LR 7.141, chi-square p 0.129, paper-null p 0.032 (paper 0.035)
+L9A/L42B, paper's root rule (L42B present, L9A free):    LR 7.464, chi-square p 0.113, paper-null p 0.026
+L9A/L42B, root fixed at 11:                              LR 6.616, chi-square p 0.158, paper-null p 0.044
+First tree (all branch lengths 1.0), uniform root:
+CIN4/ORC3 LR 7.990 -> paper-null p 0.019;  L9A/L42B LR 5.718 -> paper-null p 0.076
+
+Branch-length sensitivity converted to the paper's null (monotone conversion of the saved chi-square p-values; min / median / max):
++/-20%:    CIN4/ORC3 0.120 / 0.133 / 0.155    L9A/L42B 0.026 / 0.032 / 0.035
+x0.5 to 2: CIN4/ORC3 0.087 / 0.127 / 0.210    L9A/L42B 0.013 / 0.032 / 0.045
