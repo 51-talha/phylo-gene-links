@@ -1,0 +1,16 @@
+validate_figure1.py output (3 December 2026)
+Simulation: balanced tree, all branch lengths 1, root fixed at state 11, rate bound 20,
+            10 restarts, 30 simulated datasets per scenario.
+Independent scenario rates [q12, q13, q31, q21]: [0.2, 0.3, 0.25, 0.15]
+Coupled scenario rates [q12, q13, q21, q24, q31, q34, q42, q43]: [0.1, 0.1, 2.0, 3.0, 2.0, 3.0, 0.1, 0.1]
+
+8 tips:
+  Independent data: mean LR 1.563, significant 0/30
+  Coupled data:     mean LR 4.183, significant 3/30
+32 tips:
+  Independent data: mean LR 3.827, significant 2/30
+  Coupled data:     mean LR 21.925, significant 28/30
+Negative raw LR (optimizer failure): 0 in every run.
+Boundary hits: 28 to 30 of 30 fits in every setting, so individual rate estimates are poorly determined.
+Earlier run with a weakly coupled scenario (rates [0.2, 0.3, 0.2, 0.35, 0.25, 0.2, 0.3, 0.15], 10 simulations,
+8 tips): mean LR about 1.9 for independent data and about 2.0 for dependent data, 0/10 significant in both.

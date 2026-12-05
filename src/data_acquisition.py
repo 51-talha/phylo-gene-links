@@ -118,7 +118,7 @@ def step_proteomes():
     for species, taxid in SPECIES_TAXIDS.items():
         out_zip = proteome_dir / f"{species}.zip"
         cmd = [
-            r"C:\Users\ALL AtoZ\miniconda3\bin\datasets.exe", "download", "genome", "taxon", str(taxid),
+            "datasets", "download", "genome", "taxon", str(taxid),
             "--reference", "--include", "protein",
             "--filename", str(out_zip),
         ]
