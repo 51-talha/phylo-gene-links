@@ -53,3 +53,8 @@ Each branch length multiplied by exp(U(-0.7, 0.7)), i.e. a factor of about 0.5 t
 ======================================================================
 CIN4_ORC3: p min=0.242, median=0.307, max=0.417, fraction p<0.05 = 0.00
 L9A_L42B: p min=0.073, median=0.128, max=0.159, fraction p<0.05 = 0.00
+
+
+Earlier run, first tree (a published topology, all branch lengths 1.0), uniform root, before the tree was read from the figure:
+CIN4/ORC3 LR = 7.990, p = 0.0920 (root fixed at 11: LR = 11.035, p = 0.0262)
+L9A/L42B LR = 5.718, p = 0.2212 (root fixed at 11: LR = 4.936, p = 0.2939)
