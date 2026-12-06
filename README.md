@@ -40,9 +40,9 @@ Two genes that are gained or lost together across many species may be functional
 
 | Orthology pipeline (NCBI RefSeq proteomes, reciprocal best BLAST hits) | Implemented and run; 14 of the 15 species are usable (Section 4) |
 
-| Real-data analysis | Ribosomal proteins give no testable pairs; an RNAi gene set gives 3 pairs (Section 4) |
+| Real-data analysis | Ribosomal proteins give no testable pairs; an RNAi gene set gives 3 pairs, none significant on the tree read from Figure 2 (Section 4) |
 
-| Parametric-bootstrap p-values | Implemented (`src/null\_simulation.py`); limited calibration check (Section 4) |
+| Paraetric-bootstrap p-values | Implemented (`src/null\_simulation.py`); limited calibration check (Section 4) |
 
 | Full-scale validation (10,551 protein pairs) | \*\*Not done\*\* |
 
@@ -270,7 +270,7 @@ Each dataset was fitted with both models (10 restarts, rate upper bound 20), and
 
 \- \*Incomplete proteomes\*: a proteome with fewer than 2,000 sequences is treated as \*\*missing data\*\*. This applies to \*S. kluyveri\*: the file we obtained has only 362 sequences (Swiss-Prot entries), so its cells are left empty and the likelihood integrates over both states. The paper notes the same problem for this species.
 
-\- \*Tree\*: the NCBI taxonomy tree for the 15 species, whose branch lengths are all 1, so it carries no divergence-time information.
+\- \*Tree\*: the NCBI taxonomy tree for the 15 species (`data/species\_tree\_ncbi\_taxonomy.nwk`). All branch lengths are 1, so it carries no divergence-time information. It also has unresolved groups (the four \*Saccharomyces\* sensu stricto species form one polytomy, and \*S. kluyveri\* and \*S. castellii\* join them in another), and its topology differs from the tree read from Figure 2 (for example, \*S. pombe\* sits outside the group formed by the budding yeasts and the filamentous fungi, and \*Magnaporthe\* groups with \*Neurospora\*).
 
 \- This differs from the paper, which shortlisted hits with BLAST and then compared global (Needleman-Wunsch) alignment scores. We did not reproduce the paper's orthology calls.
 
@@ -288,7 +288,11 @@ An earlier version of this project reported two significant ribosomal pairs. The
 
 
 
-\### RNAi pathway genes (`results/rnai\_bootstrap\_results.csv`)
+
+
+
+
+\### RNAi pathway genes (`results/rnai\_bootstrap\_results.csv`, `results/rnai\_bootstrap\_figure2tree.csv`)
 
 
 
@@ -308,7 +312,7 @@ We chose genes with real presence/absence variation: \*S. pombe\* \*\*DCR1\*\* (
 
 
 
-Most absences fall in the budding-yeast clade, which share one ancestor, which is the shared-ancestry situation the method is designed for.
+Most absences fall in the budding-yeast clade, which share one ancestor, the shared-ancestry situation the method is designed for.
 
 
 
@@ -324,7 +328,27 @@ Most absences fall in the budding-yeast clade, which share one ancestor, which i
 
 
 
-\*\*Results.\*\*
+\*\*Two trees.\*\* The analysis was run on the tree read from Figure 2 (real relative branch lengths, resolved topology; the \*\*main\*\* analysis) and on the NCBI taxonomy tree (all branch lengths 1; a \*\*sensitivity check\*\*). The Figure 2 tree was chosen as the main analysis before its bootstrap results were seen.
+
+
+
+\*\*Results, Figure 2 tree (main).\*\*
+
+
+
+| Pair | Fisher p | LR | Chi-square p | Bootstrap p | Bootstrap FDR | Paper-null p |
+
+|---|---|---|---|---|---|---|
+
+| DCR1-AGO1 | 0.0150 | 4.15 | 0.386 | 0.0746 | 0.134 | 0.19 |
+
+| DCR1-RDP1 | 0.0047 | 4.82 | 0.306 | 0.0896 | 0.134 | 0.13 |
+
+| AGO1-RDP1 | 0.0699 | 3.37 | 0.498 | 0.1443 | 0.144 | 0.28 |
+
+
+
+\*\*Results, NCBI taxonomy tree (sensitivity check).\*\*
 
 
 
@@ -344,23 +368,23 @@ Most absences fall in the budding-yeast clade, which share one ancestor, which i
 
 
 
-\- The fitted independent models have both gain rates at the lower bound and only loss rates above zero, and the root posterior is state 11 for every pair. This agrees with the paper's rule of fixing the root at "present" for genes found on both sides of the animal/fungus split, which holds for all three genes.
+\- \*\*No pair is significant on the main tree\*\* (bootstrap p of 0.07 to 0.14; paper-null p of 0.13 to 0.28). The only nominal hit, DCR1-RDP1 on the unit-branch tree (bootstrap FDR 0.045), disappears once real branch lengths are used. The result therefore depends on the tree, and we do \*\*not\*\* claim an RNAi association.
 
-\- Both simulation-based nulls (our bootstrap and the paper's) single out \*\*DCR1-RDP1\*\* as the only candidate. The bootstrap gives FDR 0.045; the paper's null gives about 0.06 after correction for 3 tests. The other two pairs sit at about p = 0.05 (bootstrap) or p = 0.14 to 0.15 (paper's null).
+\- The across-species test flags two pairs at p < 0.05 on either tree, because it ignores the tree.
 
-\- The across-species test flags two pairs at p < 0.05 and the phylogenetic tests flag at most one, the direction of difference the paper describes.
+\- Chi-square p-values are much larger than the simulated-null p-values for every pair on both trees, the small-tree behaviour seen in Section 2.
 
-\- The chi-square p-values are much larger than either simulated null for all three pairs, again showing the small-tree behaviour seen in Section 2.
+\- On the NCBI tree the fitted independent models have both gain rates at the lower bound and the root posterior is state 11. On the Figure 2 tree the DCR1-AGO1 and AGO1-RDP1 fits include a nonzero gain rate for AGO1 (0.75) and the root posterior is split between states, so the fit no longer reduces to "losses only". The paper's root rule (root fixed at "present" for genes found on both sides of the animal/fungus split) would apply to all three genes; we did not test it here.
 
-\- This is an illustration of the pipeline on real data. It is \*\*not\*\* evidence about RNAi evolution: only three pairs were tested, and the conclusion rests on one borderline p-value.
-
-
-
-\*\*A bug found while building the bootstrap.\*\* The first version drew the root uniformly. The fitted rates showed that the real data are best explained by a root at 11 with no gains, so simulated datasets that started at 00 stayed constant, which made the null too narrow. The p-values were too small (for DCR1-AGO1, 0.005 against 0.0597 after the fix). The fix is to sample the root from its posterior given the observed data.
+\- This is an illustration of the pipeline on real data. It is not evidence about RNAi evolution.
 
 
 
-\*\*Calibration check\*\* (`src/calibrate\_bootstrap.py`, `results/bootstrap\_calibration.txt`). We simulated 50 truly independent gene pairs on the same tree (losses dominant, root 11) and ran the whole procedure on each. At p < 0.05, chi-square rejected 1/50 and the bootstrap 4/50 (13 simulated pairs were skipped because a gene was constant). A calibrated test rejects about 2 or 3 of 50, so there is no sign of a gross problem; 50 datasets cannot resolve smaller deviations.
+\*\*A bug found while building the bootstrap.\*\* The first version drew the root uniformly. The fitted rates showed that on the NCBI tree the data are best explained by a root at 11 with no gains, so simulated datasets that started at 00 stayed constant, which made the null too narrow. The p-values were too small (DCR1-AGO1: 0.005 against 0.0597 after the fix). The fix is to sample the root from its posterior given the observed data.
+
+
+
+\*\*Calibration check\*\* (`src/calibrate\_bootstrap.py`, `results/bootstrap\_calibration.txt`). We simulated 50 truly independent gene pairs on the \*\*NCBI tree\*\* (losses dominant, root 11) and ran the whole procedure on each. At p < 0.05, chi-square rejected 1/50 and the bootstrap 4/50 (13 simulated pairs were skipped because a gene was constant). A calibrated test rejects about 2 or 3 of 50, so there is no sign of a gross problem; 50 datasets cannot resolve smaller deviations. The check was \*\*not repeated on the Figure 2 tree\*\*.
 
 
 
@@ -368,15 +392,17 @@ Most absences fall in the budding-yeast clade, which share one ancestor, which i
 
 
 
-\- Three pairs only, on a tree with no real branch lengths.
+\- Three pairs only; the main tree's branch lengths were read by eye.
 
 \- Several DCR1 and AGO1 matches are weak (22 to 36% identity). They pass the reciprocal check, but false absences in species with divergent proteins cannot be excluded.
 
 \- \*S. kluyveri\* contributes no data.
 
-\- The fitted gain rates sit on the lower bound, so the bootstrap is simulated from a boundary fit.
+\- Some fits have a rate on the lower bound, and the bootstrap simulates from that fit.
 
 \- Both tests are non-directional. The paper counted only positive associations.
+
+\- The bootstrap for the Figure 2 tree took 2 h 6 min; the NCBI-tree run took 8 min.
 
 
 

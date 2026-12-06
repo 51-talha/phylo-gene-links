@@ -1,0 +1,17 @@
+RNAi bootstrap on the Figure 2 tree (5 December 2026)
+Tree: data/species_tree_figure2.nwk (topology and branch lengths read by eye from Figure 2). Uniform root prior in the fit. 200 simulations per pair, 6 restarts.
+Run time: 2 h 6 min 33 s.
+
+DCR1 vs AGO1: observed LR=4.15, chi-square p=0.3855
+    fitted independent rates [q12, q13, q31, q21]: 0.7524, 0, 0.0557, 0.1051 (hit lower bound: True)
+    root posterior [00, 01, 10, 11]: 0, 0, 0.41, 0.59
+    bootstrap p=0.0746 (null LR mean 1.35, 95th percentile 4.38)
+DCR1 vs RDP1: observed LR=4.82, chi-square p=0.3058
+    fitted independent rates: 0, 0, 0.0557, 0.1201 (hit lower bound: True)
+    root posterior: 0, 0, 0, 1
+    bootstrap p=0.0896 (null LR mean 2.08, 95th percentile 5.94)
+AGO1 vs RDP1: observed LR=3.37, chi-square p=0.4975
+    fitted independent rates: 0, 0.7524, 0.1051, 0.1201 (hit lower bound: True)
+    root posterior: 0, 0.41, 0, 0.59
+    bootstrap p=0.1443 (null LR mean 1.79, 95th percentile 5.14)
+Paper-null p-values (gamma 1.9, scale 1.4) from the LRs rounded to 2 decimals: DCR1-AGO1 0.185, DCR1-RDP1 0.127, AGO1-RDP1 0.281
