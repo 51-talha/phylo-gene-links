@@ -60,6 +60,8 @@ Two genes that are gained or lost together across many species may be functional
 
 src/discrete\_model.py       Q matrix, pruning likelihood, ML fitting, LR test
 
+src/test\_discrete\_model.py  two checks on the model code
+
 src/across\_species.py       Fisher's exact test baseline
 
 src/null\_simulation.py      parametric-bootstrap p-values
@@ -74,7 +76,7 @@ src/data\_acquisition.py     NCBI data and orthology pipeline
 
 src/run\_analysis.py         pairwise analysis from a tree and a presence/absence matrix
 
-data/                       query sequences, presence/absence matrices, trees
+data/                       query sequences, presence/absence matrices, trees (proteomes not included)
 
 results/                    output tables and run logs
 
@@ -403,6 +405,150 @@ Most absences fall in the budding-yeast clade, which share one ancestor, the sha
 \- Both tests are non-directional. The paper counted only positive associations.
 
 \- The bootstrap for the Figure 2 tree took 2 h 6 min; the NCBI-tree run took 8 min.
+
+
+
+
+
+\## 5. Methods in brief, how to run, limitations
+
+
+
+\### 5.1 Methods in brief
+
+
+
+\- \*\*States.\*\* Two genes give four joint states: 00, 01, 10, 11 (gene A, gene B).
+
+\- \*\*Models.\*\* Evolution is a continuous-time Markov chain with a 4×4 rate matrix Q. The \*dependent\* model has 8 free rates. The \*independent\* model has 4 free rates, with the constraints q12 = q34, q13 = q24, q31 = q42 and q21 = q43, so that each gene's rates do not depend on the other gene's state. Transitions 00↔11 and 01↔10 (two changes at once) are fixed at zero in both models.
+
+\- \*\*Likelihood.\*\* Felsenstein's pruning algorithm over the tree. The transition matrix of a branch of length t is exp(Qt) (`scipy.linalg.expm`). A tip with missing data contributes a vector of ones. The root state follows a prior that is an argument of the code: uniform by default, fixed at state 11 in the simulation experiments of Section 2.
+
+\- \*\*Fitting.\*\* L-BFGS-B with rates bounded in \[1e-6, 20 / mean branch length] (20 in the Section 2 runs). Each fit uses several random starting points; the dependent fit also starts from the independent solution, so its likelihood cannot be lower. The best start is kept.
+
+\- \*\*Test.\*\* LR = 2 × (logL dependent − logL independent), compared with chi-square with 4 degrees of freedom, with a simulated null (Sections 3 and 4), or both. The LR is clipped at zero and a flag records any negative raw value.
+
+\- \*\*Baseline.\*\* Fisher's exact test on the 2×2 table of presence/absence across species.
+
+\- \*\*Multiple testing.\*\* Benjamini-Hochberg false discovery rate (`statsmodels`) across the pairs tested.
+
+
+
+\### 5.2 How to run (Windows PowerShell)
+
+
+
+```
+
+python -m venv .venv
+
+.venv\\Scripts\\activate
+
+python -m pip install -r requirements.txt
+
+```
+
+
+
+| Command | What it does |
+
+|---|---|
+
+| `python src\\test\_discrete\_model.py` | Two checks on the model code |
+
+| `python src\\validate\_figure1.py` | Power experiment of Section 2 (see the note below) |
+
+| `python src\\reproduce\_figure2.py` | Figure 2 example and branch-length sensitivity (Section 3) |
+
+| `python src\\run\_analysis.py --tree data\\species\_tree\_figure2.nwk --matrix data\\presence\_absence\_rnai\_pathway.csv --out results\\rnai\_pairwise\_figure2tree.csv` | Pairwise analysis |
+
+| `python src\\null\_simulation.py --tree data\\species\_tree\_figure2.nwk --matrix data\\presence\_absence\_rnai\_pathway.csv --out results\\rnai\_bootstrap\_figure2tree.csv --n-sim 200` | Bootstrap p-values (2 h 6 min on the Figure 2 tree, 8 min on the NCBI tree) |
+
+| `python src\\calibrate\_bootstrap.py --tree data\\species\_tree\_ncbi\_taxonomy.nwk` | Calibration check (about 2 h) |
+
+| `python src\\data\_acquisition.py --step orthologs --gene-set rnai\_pathway --reference-species Schizosaccharomyces\_pombe` | Rebuild the presence/absence matrix |
+
+
+
+\- The presence/absence matrices and query sequences are in `data/`, so Sections 3 and 4 can be re-run without downloading anything. The downloaded proteomes (`data/proteomes/`) are large and not in the repository. Rebuilding the matrices needs BLAST+ and the NCBI Datasets tool on the PATH.
+
+\- \*\*Section 2 note.\*\* As committed, `validate\_figure1.py` runs the 32-tip case (`make\_balanced\_tree(5)`) with the strongly coupled scenario. The 8-tip results used `make\_figure1\_tree()` instead. The earlier weak-coupling run used different rates that are not in the current script.
+
+\- Random seeds are fixed in all scripts.
+
+
+
+\### 5.3 Limitations
+
+
+
+\*\*Statistical\*\*
+
+
+
+\- p-values from chi-square are unreliable on small trees (Section 2). Simulated nulls are used for the real-data results, and the bootstrap was calibrated only on the NCBI tree, with 50 simulated datasets.
+
+\- Many fits have rates on the lower or upper bound, so individual rate estimates are poorly determined, even though the LR itself behaved sensibly in the validation.
+
+\- Validation used few simulations (30 per cell) and one tree shape.
+
+\- The tests are non-directional, whereas the paper kept only positive associations.
+
+
+
+\*\*Data\*\*
+
+
+
+\- One fixed tree with branch lengths read by eye from a figure (Figure 2 tree) or with no branch lengths at all (NCBI tree). The paper used one maximum-likelihood tree from sequence data.
+
+\- Orthology uses BLAST bit scores and reciprocal best hits (95% identity groups for duplicates). The paper shortlisted hits with BLAST and then compared global alignment scores. Some matches in distant species are weak (22 to 36% identity).
+
+\- \*S. kluyveri\* has no usable proteome and contributes no data. Two RPL43A absences (\*Aspergillus\*, \*Magnaporthe\*) are unexplained.
+
+\- Only 15 species and a handful of genes; the full-scale analysis of 10,551 protein pairs was not attempted.
+
+
+
+\*\*Scope\*\*
+
+
+
+\- This is a reimplementation and validation exercise. It illustrates the method on real data and does not make claims about gene function.
+
+
+
+\### 5.4 Corrections made during the project
+
+
+
+\- A 70% identity cut-off turned real orthologs into false losses. Replaced by reciprocal best hits, and the earlier "significant ribosomal pairs" were withdrawn.
+
+\- The first bootstrap drew the root uniformly, which made the null too narrow; fixed by sampling the root from its posterior.
+
+\- The dependent fit now starts from the independent solution, so nesting always holds.
+
+\- The Figure 2 p-values were first compared with chi-square values; the paper uses a simulated gamma null, and with it the LRs agree (Section 3).
+
+\- Several README claims were corrected, including how p-values were obtained, the branch lengths used, and whether the paper used a sample of trees (it used a single maximum-likelihood tree).
+
+
+
+\### 5.5 References
+
+
+
+\- Barker D, Pagel M (2005). Predicting functional gene links from phylogenetic-statistical analyses of whole genomes. \*PLoS Computational Biology\* 1(1): e3. doi:10.1371/journal.pcbi.0010003
+
+\- Pagel M (1994). Detecting correlated evolution on phylogenies: a general method for the comparative analysis of discrete characters. \*Proceedings of the Royal Society B\* 255: 37-45.
+
+\- Felsenstein J (1981). Evolutionary trees from DNA sequences: a maximum likelihood approach. \*Journal of Molecular Evolution\* 17: 368-376.
+
+\- Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate. \*Journal of the Royal Statistical Society B\* 57: 289-300.
+
+\- Altschul SF, et al. (1990). Basic local alignment search tool. \*Journal of Molecular Biology\* 215: 403-410.
+
+\- Camacho C, et al. (2009). BLAST+: architecture and applications. \*BMC Bioinformatics\* 10: 421.
 
 
 
