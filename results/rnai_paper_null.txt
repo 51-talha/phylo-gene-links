@@ -1,0 +1,7 @@
+RNAi pairs: p-values under the paper's null distribution (5 December 2026)
+Null: gamma(shape 1.9, scale 1.4) from Barker and Pagel (2005); p = scipy.stats.gamma.sf(LR, 1.9, scale=1.4)
+LRs are the observed LRs in results/rnai_bootstrap_results.csv (uniform root prior, NCBI taxonomy tree).
+DCR1-AGO1: LR 4.677 -> p 0.138
+DCR1-RDP1: LR 8.001 -> p 0.019
+AGO1-RDP1: LR 4.496 -> p 0.153
+Benjamini-Hochberg across the 3 tests (hand calculation): DCR1-RDP1 about 0.057, the other two about 0.153.

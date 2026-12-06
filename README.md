@@ -250,3 +250,135 @@ Each dataset was fitted with both models (10 restarts, rate upper bound 20), and
 
 \- Our branch lengths are read by eye, and the tree topology was read at limited resolution.
 
+
+
+
+
+
+
+\## 4. Real-data analysis
+
+
+
+\### Data and orthology pipeline (`src/data\_acquisition.py`)
+
+
+
+\- \*Species\*: the same 15 species as the paper, identified by NCBI taxonomy ID. Protein sequences are RefSeq proteomes downloaded with the NCBI Datasets tool. Three species are not exactly the paper's: our \*S. bayanus\* proteome is \*S. uvarum\*, \*Magnaporthe grisea\* is now named \*Pyricularia grisea\*, and \*S. kluyveri\* is \*Lachancea kluyveri\*.
+
+\- \*Presence/absence\*: for each query gene (taken from a reference species), BLASTP finds the best hit in each target proteome. The hit is called an ortholog only if its best reverse hit in the reference proteome is the query gene or a near-identical copy (at least 95% identical, so recent duplicates such as RPL43A/RPL43B count as one group).
+
+\- \*Incomplete proteomes\*: a proteome with fewer than 2,000 sequences is treated as \*\*missing data\*\*. This applies to \*S. kluyveri\*: the file we obtained has only 362 sequences (Swiss-Prot entries), so its cells are left empty and the likelihood integrates over both states. The paper notes the same problem for this species.
+
+\- \*Tree\*: the NCBI taxonomy tree for the 15 species, whose branch lengths are all 1, so it carries no divergence-time information.
+
+\- This differs from the paper, which shortlisted hits with BLAST and then compared global (Needleman-Wunsch) alignment scores. We did not reproduce the paper's orthology calls.
+
+
+
+\### Ribosomal proteins give nothing to test (`results/ribosomal\_run\_output.txt`)
+
+
+
+We first used five large-subunit ribosomal protein genes (RPL9A, RPL42B, RPL30, RPL43A, RPL43B), following the paper's example. With the reciprocal-best-hit criterion, RPL9A, RPL42B and RPL30 are present in every species with data, RPL43A and RPL43B have identical profiles (both genes encode identical proteins: the same two yeast proteins are returned at 100% identity), and RPL43A is absent only in \*Aspergillus\* and \*Magnaporthe\*, which we could not explain (possibly annotation gaps). The analysis therefore tests \*\*zero gene pairs\*\*. These genes are essential and almost never lost, so they carry no co-evolution signal.
+
+
+
+An earlier version of this project reported two significant ribosomal pairs. They came from a 70% identity cut-off that turned real orthologs in distant species (identity 47 to 75%) into false absences. Those results are withdrawn. The paper's own Figure 2 does show L9A absent in most non-yeast species, so its orthology criterion differs from ours; we did not determine how.
+
+
+
+\### RNAi pathway genes (`results/rnai\_bootstrap\_results.csv`)
+
+
+
+We chose genes with real presence/absence variation: \*S. pombe\* \*\*DCR1\*\* (Dicer), \*\*AGO1\*\* (Argonaute), \*\*RDP1\*\* (RNA-directed RNA polymerase) and \*\*CLR4\*\* (histone H3K9 methyltransferase), with \*S. pombe\* as the reference species. CLR4 has the same profile as DCR1 and is dropped as a duplicate, leaving 3 pairs.
+
+
+
+| Gene | Present | Absent |
+
+|---|---|---|
+
+| DCR1 | both animals, \*Cryptococcus\*, the 4 filamentous fungi, \*S. pombe\* | \*Candida\*, all 5 \*Saccharomyces\* |
+
+| AGO1 | as DCR1, plus \*Candida\* and \*S. castellii\* | the other 4 \*Saccharomyces\* |
+
+| RDP1 | \*C. elegans\*, \*Cryptococcus\*, the 4 filamentous fungi, \*S. pombe\* | \*Drosophila\*, \*Candida\*, all 5 \*Saccharomyces\* |
+
+
+
+Most absences fall in the budding-yeast clade, which share one ancestor, which is the shared-ancestry situation the method is designed for.
+
+
+
+\*\*Three ways of getting a p-value.\*\*
+
+
+
+1\. \*Across-species Fisher test\* (ignores the tree).
+
+2\. \*Chi-square\* with 4 degrees of freedom (unreliable on small trees, Section 2).
+
+3\. \*Parametric bootstrap\* (`src/null\_simulation.py`): fit the independent model, simulate 200 datasets from it on the same tree (root sampled from its posterior given the data, same missing species), refit both models to each, and use p = (1 + count) / (1 + 200). We also give the p-value from the paper's published null (Section 3).
+
+
+
+\*\*Results.\*\*
+
+
+
+| Pair | Fisher p | LR | Chi-square p | Bootstrap p | Bootstrap FDR | Paper-null p |
+
+|---|---|---|---|---|---|---|
+
+| DCR1-AGO1 | 0.0150 | 4.68 | 0.322 | 0.0597 | 0.0597 | 0.138 |
+
+| DCR1-RDP1 | 0.0047 | 8.00 | 0.092 | 0.0149 | 0.0448 | 0.019 |
+
+| AGO1-RDP1 | 0.0699 | 4.50 | 0.343 | 0.0547 | 0.0597 | 0.153 |
+
+
+
+\*\*Interpretation.\*\*
+
+
+
+\- The fitted independent models have both gain rates at the lower bound and only loss rates above zero, and the root posterior is state 11 for every pair. This agrees with the paper's rule of fixing the root at "present" for genes found on both sides of the animal/fungus split, which holds for all three genes.
+
+\- Both simulation-based nulls (our bootstrap and the paper's) single out \*\*DCR1-RDP1\*\* as the only candidate. The bootstrap gives FDR 0.045; the paper's null gives about 0.06 after correction for 3 tests. The other two pairs sit at about p = 0.05 (bootstrap) or p = 0.14 to 0.15 (paper's null).
+
+\- The across-species test flags two pairs at p < 0.05 and the phylogenetic tests flag at most one, the direction of difference the paper describes.
+
+\- The chi-square p-values are much larger than either simulated null for all three pairs, again showing the small-tree behaviour seen in Section 2.
+
+\- This is an illustration of the pipeline on real data. It is \*\*not\*\* evidence about RNAi evolution: only three pairs were tested, and the conclusion rests on one borderline p-value.
+
+
+
+\*\*A bug found while building the bootstrap.\*\* The first version drew the root uniformly. The fitted rates showed that the real data are best explained by a root at 11 with no gains, so simulated datasets that started at 00 stayed constant, which made the null too narrow. The p-values were too small (for DCR1-AGO1, 0.005 against 0.0597 after the fix). The fix is to sample the root from its posterior given the observed data.
+
+
+
+\*\*Calibration check\*\* (`src/calibrate\_bootstrap.py`, `results/bootstrap\_calibration.txt`). We simulated 50 truly independent gene pairs on the same tree (losses dominant, root 11) and ran the whole procedure on each. At p < 0.05, chi-square rejected 1/50 and the bootstrap 4/50 (13 simulated pairs were skipped because a gene was constant). A calibrated test rejects about 2 or 3 of 50, so there is no sign of a gross problem; 50 datasets cannot resolve smaller deviations.
+
+
+
+\*\*Limitations specific to this analysis.\*\*
+
+
+
+\- Three pairs only, on a tree with no real branch lengths.
+
+\- Several DCR1 and AGO1 matches are weak (22 to 36% identity). They pass the reciprocal check, but false absences in species with divergent proteins cannot be excluded.
+
+\- \*S. kluyveri\* contributes no data.
+
+\- The fitted gain rates sit on the lower bound, so the bootstrap is simulated from a boundary fit.
+
+\- Both tests are non-directional. The paper counted only positive associations.
+
+
+
+
+
