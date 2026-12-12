@@ -12,26 +12,25 @@ The presence/absence values below are transcribed directly from
 Barker & Pagel (2005), Figure 2 (PLoS Comp Biol 1(1): e3) -- this is
 published, citable data, not fabricated.
 
-The TREE TOPOLOGY is NOT re-derived from the figure's pixel layout
-(not reliably extractable); instead we use a standard, independently
-published fungal/animal phylogeny for these same 15 taxa, consistent
-with Rokas et al. (2003) -- which the paper itself cites (ref. 22) and
-states its own ML topology agrees with. Branch lengths are set to a
-uniform 1.0 (a simplification, clearly flagged as a limitation) since
-exact branch lengths are not recoverable from the published figure.
-Because Pagel's LR statistic is sensitive to branch lengths (they
-determine how much independent "opportunity" for change occurred),
-we do not expect exact numerical agreement with the paper's reported
-p-values -- only the same QUALITATIVE pattern:
-    - CIN4/ORC3: across-species significant, phylogenetic NOT significant
-      (paper's "probable false positive")
-    - L9A/L42B: across-species NOT significant, phylogenetic significant
-      (paper's "probable false negative")
+The TREE is read by eye from the same figure: the topology and approximate
+branch lengths (scale bar 0.1 changes per nucleotide = 1.0 unit) are
+estimates, because the paper's exact maximum-likelihood branch lengths
+(from EF-1a and EF-2 sequences) cannot be recovered from the figure.
+Results therefore depend on these estimates; sensitivity() shows how the
+p-values change when every branch length is randomly perturbed.
+
+P-values are reported two ways: from chi-square with 4 degrees of freedom,
+and from the null distribution published in the paper, gamma(1.9, 1.4)
+(shape, scale), fitted to simulated random protein pairs. With the paper's
+null the likelihood ratios agree closely with the paper's p-values
+(CIN4/ORC3 about 0.13, L9A/L42B about 0.03); with chi-square they do not.
+See README Section 3 and results/figure2_current_output.txt.
 """
 
 import sys
 from pathlib import Path
 import numpy as np
+from scipy.stats import gamma
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discrete_model import parse_newick, likelihood_ratio_test
 from across_species import across_species_test
@@ -101,13 +100,18 @@ def run():
         print(f"Paper's reported across-species p-value : {PAPER_REPORTED[pair]['across_species_p']}")
         print()
 
-        for policy_name, root_prior in ROOT_POLICIES.items():
+        policies = dict(ROOT_POLICIES)
+        if pair == "L9A_L42B":
+            policies["paper's root rule (L42B present, L9A free)"] = np.array([0.0, 0.5, 0.0, 0.5])
+        for policy_name, root_prior in policies.items():
             res = likelihood_ratio_test(tree, tip_states,
                                         root_prior=root_prior,
                                         n_restarts=10)
             print(f"Phylogenetic LR test ({policy_name}):")
             print(f"    LR = {res['LR']:.3f}, df = {res['df']}, "
                   f"p = {res['p_value']:.4f}")
+            print(f"    p under the paper's null, gamma(1.9, scale 1.4): "
+                  f"{gamma.sf(res['LR'], 1.9, scale=1.4):.4f}")
             print(f"    hit boundary: independent={res['independent_hit_boundary']}, "
                   f"dependent={res['dependent_hit_boundary']}")
         print()
@@ -118,35 +122,74 @@ def run():
 def sensitivity(n_reps=20, spread=0.2, seed=1):
     """
     Re-run both gene pairs on trees whose branch lengths are randomly
-    perturbed by about +/-20%, to see how much the phylogenetic p-value
+    perturbed by exp(U(-spread, spread)), to see how much the p-value
     depends on our by-eye branch-length estimates. Uniform root prior.
+    Reports chi-square p-values and p-values under the paper's null.
     """
     from discrete_model import postorder
     rng = np.random.default_rng(seed)
 
     print("=" * 70)
-    print(f"SENSITIVITY TO BRANCH LENGTHS ({n_reps} perturbed trees, uniform root)")
+    print(f"SENSITIVITY TO BRANCH LENGTHS ({n_reps} perturbed trees, "
+          f"uniform root, spread={spread})")
     print("=" * 70)
 
-    pvals = {"CIN4_ORC3": [], "L9A_L42B": []}
+    chi = {"CIN4_ORC3": [], "L9A_L42B": []}
+    paper = {"CIN4_ORC3": [], "L9A_L42B": []}
     for rep in range(n_reps):
         tree = parse_newick(SPECIES_TREE_NEWICK)
         for node in postorder(tree):
             if node is not tree:
                 node.branch_length *= float(np.exp(rng.uniform(-spread, spread)))
-        for pair in pvals:
+        for pair in chi:
             tip_states = {sp: encode(*d[pair]) for sp, d in FIG2_DATA.items()}
             res = likelihood_ratio_test(tree, tip_states,
                                         root_prior=ROOT_POLICIES["uniform root"],
                                         n_restarts=6, seed=rep)
-            pvals[pair].append(res["p_value"])
+            chi[pair].append(res["p_value"])
+            paper[pair].append(gamma.sf(res["LR"], 1.9, scale=1.4))
 
-    for pair, vals in pvals.items():
-        vals = np.array(vals)
-        print(f"{pair}: p min={vals.min():.3f}, median={np.median(vals):.3f}, "
-              f"max={vals.max():.3f}, fraction p<0.05 = {np.mean(vals < 0.05):.2f}")
+    for label, store in [("chi-square", chi), ("paper's null", paper)]:
+        for pair, vals in store.items():
+            vals = np.array(vals)
+            print(f"{pair} [{label}]: p min={vals.min():.3f}, "
+                  f"median={np.median(vals):.3f}, max={vals.max():.3f}, "
+                  f"fraction p<0.05 = {np.mean(vals < 0.05):.2f}")
+
+
+FULL_NAMES = {
+    "C_elegans": "Caenorhabditis_elegans",
+    "D_melanogaster": "Drosophila_melanogaster",
+    "C_neoformans": "Cryptococcus_neoformans",
+    "A_nidulans": "Aspergillus_nidulans",
+    "M_grisea": "Magnaporthe_grisea",
+    "N_crassa": "Neurospora_crassa",
+    "F_graminearum": "Fusarium_graminearum",
+    "S_pombe": "Schizosaccharomyces_pombe",
+    "C_albicans": "Candida_albicans",
+    "S_kluyveri": "Saccharomyces_kluyveri",
+    "S_castellii": "Saccharomyces_castellii",
+    "S_bayanus": "Saccharomyces_bayanus",
+    "S_mikatae": "Saccharomyces_mikatae",
+    "S_paradoxus": "Saccharomyces_paradoxus",
+    "S_cerevisiae": "Saccharomyces_cerevisiae",
+}
+
+
+def write_full_name_tree():
+    """
+    Write the Figure 2 tree with full species names (the names used in the
+    presence/absence matrices) to data/species_tree_figure2.nwk.
+    """
+    import re
+    tree = re.sub(r"\b[A-Z]_[a-z]+(?=:)", lambda m: FULL_NAMES[m.group()],
+                  SPECIES_TREE_NEWICK)
+    out = Path(__file__).resolve().parent.parent / "data" / "species_tree_figure2.nwk"
+    out.write_text(tree)
+    print(f"Wrote {out}")
 
 
 if __name__ == "__main__":
+    write_full_name_tree()
     run()
     sensitivity()

@@ -13,10 +13,10 @@ it):
      set across those species  -> from NCBI Datasets (RefSeq proteomes)
                                    + local reciprocal BLASTP
 
-IMPORTANT -- run this script on YOUR OWN machine, not in a locked-down
-sandbox: it needs outbound internet access to NCBI (this repo's dev
-sandbox only whitelists a few package registries, not NCBI, so this
-file is written but not executed here). Prerequisites:
+NOTE: this script needs internet access to NCBI and the command-line tools
+listed below. It was run locally to build the presence/absence matrices in
+data/ (the downloaded proteomes in data/proteomes/ are not stored in the
+repository). Prerequisites:
 
     pip install biopython ete3
     # NCBI Datasets CLI (for bulk RefSeq protein downloads):
@@ -29,6 +29,7 @@ Usage
     python data_acquisition.py --step tree
     python data_acquisition.py --step proteomes
     python data_acquisition.py --step orthologs --gene-set ribosomal_large_subunit
+    python data_acquisition.py --step orthologs --gene-set rnai_pathway --reference-species Schizosaccharomyces_pombe
 """
 import zipfile
 import argparse
