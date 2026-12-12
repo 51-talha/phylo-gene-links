@@ -1,0 +1,48 @@
+Wrote D:\barker-pagel-gene-association\phylo-gene-links\data\species_tree_figure2.nwk
+======================================================================
+Gene pair: CIN4 / ORC3
+======================================================================
+Our across-species Fisher exact p-value : 0.0014
+Paper's reported across-species p-value : 0.0014
+
+Phylogenetic LR test (uniform root):
+    LR = 4.739, df = 4, p = 0.3151
+    p under the paper's null, gamma(1.9, scale 1.4): 0.1330
+    hit boundary: independent=True, dependent=True
+Phylogenetic LR test (root fixed at 11):
+    LR = 9.333, df = 4, p = 0.0533
+    p under the paper's null, gamma(1.9, scale 1.4): 0.0083
+    hit boundary: independent=False, dependent=True
+
+Paper's reported phylogenetic p-value    : 0.13
+Paper's verdict: probable FALSE POSITIVE (across-species)
+
+======================================================================
+Gene pair: L9A / L42B
+======================================================================
+Our across-species Fisher exact p-value : 0.2308
+Paper's reported across-species p-value : 0.23
+
+Phylogenetic LR test (uniform root):
+    LR = 7.141, df = 4, p = 0.1286
+    p under the paper's null, gamma(1.9, scale 1.4): 0.0322
+    hit boundary: independent=False, dependent=True
+Phylogenetic LR test (root fixed at 11):
+    LR = 6.616, df = 4, p = 0.1576
+    p under the paper's null, gamma(1.9, scale 1.4): 0.0443
+    hit boundary: independent=False, dependent=True
+Phylogenetic LR test (paper's root rule (L42B present, L9A free)):
+    LR = 7.464, df = 4, p = 0.1133
+    p under the paper's null, gamma(1.9, scale 1.4): 0.0264
+    hit boundary: independent=False, dependent=True
+
+Paper's reported phylogenetic p-value    : 0.035
+Paper's verdict: probable FALSE NEGATIVE (across-species)
+
+======================================================================
+SENSITIVITY TO BRANCH LENGTHS (20 perturbed trees, uniform root, spread=0.2)
+======================================================================
+CIN4_ORC3 [chi-square]: p min=0.295, median=0.315, max=0.346, fraction p<0.05 = 0.00
+L9A_L42B [chi-square]: p min=0.111, median=0.128, max=0.136, fraction p<0.05 = 0.00
+CIN4_ORC3 [paper's null]: p min=0.120, median=0.133, max=0.155, fraction p<0.05 = 0.00
+L9A_L42B [paper's null]: p min=0.026, median=0.032, max=0.035, fraction p<0.05 = 1.00
