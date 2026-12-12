@@ -93,4 +93,4 @@ CIN4/ORC3 LR 7.990 -> paper-null p 0.019;  L9A/L42B LR 5.718 -> paper-null p 0.0
 
 Branch-length sensitivity converted to the paper's null (monotone conversion of the saved chi-square p-values; min / median / max):
 +/-20%:    CIN4/ORC3 0.120 / 0.133 / 0.155    L9A/L42B 0.026 / 0.032 / 0.035
-x0.5 to 2: CIN4/ORC3 0.087 / 0.127 / 0.210    L9A/L42B 0.013 / 0.032 / 0.045
+x0.5 to 2: CIN4/ORC3 0.087 / 0.127 / 0.210    L9A/L42B 0.014 / 0.032 / 0.045

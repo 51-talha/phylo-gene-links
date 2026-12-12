@@ -46,3 +46,11 @@ CIN4_ORC3 [chi-square]: p min=0.295, median=0.315, max=0.346, fraction p<0.05 = 
 L9A_L42B [chi-square]: p min=0.111, median=0.128, max=0.136, fraction p<0.05 = 0.00
 CIN4_ORC3 [paper's null]: p min=0.120, median=0.133, max=0.155, fraction p<0.05 = 0.00
 L9A_L42B [paper's null]: p min=0.026, median=0.032, max=0.035, fraction p<0.05 = 1.00
+
+======================================================================
+SENSITIVITY TO BRANCH LENGTHS (20 perturbed trees, uniform root, spread=0.7)
+======================================================================
+CIN4_ORC3 [chi-square]: p min=0.242, median=0.307, max=0.417, fraction p<0.05 = 0.00
+L9A_L42B [chi-square]: p min=0.073, median=0.128, max=0.159, fraction p<0.05 = 0.00
+CIN4_ORC3 [paper's null]: p min=0.087, median=0.127, max=0.210, fraction p<0.05 = 0.00
+L9A_L42B [paper's null]: p min=0.014, median=0.032, max=0.045, fraction p<0.05 = 1.00
